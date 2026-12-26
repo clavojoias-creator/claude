@@ -1,14 +1,15 @@
 # Leitura da revista
 
-O que entra: PDF, CBZ, CBR, pasta de imagens ou uma imagem só (PNG, JPG, JPEG, WEBP, TIFF). O que sai: páginas nos bytes originais, quadros em ordem de leitura, balões, recordatórios e o texto de cada um, tudo num índice pesquisável.
+O que entra: PDF, CBZ, CBR, pasta de imagens ou uma imagem só (PNG, JPG, JPEG, WEBP, TIFF). O que sai: páginas nos bytes originais (ou em PNG, quando há tarja a tirar), quadros em ordem de leitura, balões, recordatórios e o texto de cada um, tudo num índice pesquisável.
 
 ## Passos
 
 1. **Página.** Quando o PDF guarda a página como uma imagem inteira, o programa extrai essa imagem sem recomprimir. Só desenha a página quando ela tem texto ou desenho vetorial por cima.
-2. **Texto.** Dois leitores trabalham juntos (motivo abaixo).
-3. **Quadros.** O detector procura as sarjetas, na cor e na irregularidade de cada página, e divide a página até não achar mais corte. Quadro fechado por moldura é achado mesmo sem sarjeta. O texto participa: um corte que passaria no meio de uma fala é recusado.
-4. **Balões.** A região cresce a partir do texto lido até o contorno do balão.
-5. **Conferência.** Página em que o recorte parece duvidoso sai marcada para alguém olhar.
+2. **Tarjas.** Conversor de PDF costuma encaixar a revista numa folha A4 e completar com branco dos lados. Quando a edição inteira mostra a mesma tarja, ela sai; a margem da própria revista fica, e o arquivo original não é tocado. `ler --sem-aparar` desliga isso.
+3. **Texto.** Dois leitores trabalham juntos (motivo abaixo).
+4. **Quadros.** O detector procura as sarjetas, na cor e na irregularidade de cada página, e divide a página até não achar mais corte. Quadro fechado por moldura é achado mesmo sem sarjeta. O texto participa: um corte que passaria no meio de uma fala é recusado.
+5. **Balões.** A região cresce a partir do texto lido até o contorno do balão.
+6. **Conferência.** Página em que o recorte parece duvidoso sai marcada para alguém olhar.
 
 As coordenadas vão de 0 a 1, então valem para qualquer resolução. Cada quadro tem um endereço fixo, como `7/p004/q2`: edição 7, página 4 do arquivo, quadro 2.
 

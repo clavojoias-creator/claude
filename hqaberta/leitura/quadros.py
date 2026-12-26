@@ -382,6 +382,8 @@ class _Cortador:
 
     def tem_desenho(self, caixa: Caixa) -> bool:
         x, y, lw, lh = (int(v) for v in caixa)
+        if lw < 1 or lh < 1:
+            return False  # traço duplo colado: moldura sem miolo
         return float(self._liso(y, y + lh, x, x + lw).mean()) < 0.90
 
     def sarjeta_entre(self, a: Caixa, b: Caixa) -> bool:

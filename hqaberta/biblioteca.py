@@ -21,7 +21,7 @@ from multiprocessing import get_context
 from pathlib import Path
 
 from . import imagem
-from .leitura import balao, fontes, ocr, quadros
+from .leitura import aparo, balao, fontes, ocr, quadros
 
 VERSAO_DA_LEITURA = 2
 TIPOS_DE_PAGINA = ("capa", "historia", "anuncio", "creditos", "outro", "a_classificar")
@@ -87,6 +87,16 @@ def _ler_pagina(tarefa: tuple[str, str, bool, bool]) -> dict:
     }
 
 
+def _tarjas(origem: fontes.Revista) -> dict[int, aparo.Corte]:
+    """Páginas com tarja do conversor e quanto tirar de cada borda."""
+    numeros, medidas, tamanhos = [], [], []
+    for p in origem.paginas():
+        numeros.append(p.numero)
+        medidas.append(aparo.margens(p.pixels()))
+        tamanhos.append((p.largura, p.altura))
+    return {n: c for n, c in zip(numeros, aparo.cortes(medidas, tamanhos)) if c != aparo.NADA}
+
+
 def id_da_edicao(numero: str) -> str:
     """'Anual 1' vira 'anual-1'. É o começo do endereço de cada quadro."""
     edicao = re.sub(r"[^a-z0-9]+", "-", str(numero).lower()).strip("-")
@@ -125,6 +135,7 @@ class Biblioteca:
         idioma: str = "pt",
         direita_para_esquerda: bool = False,
         com_texto: bool = True,
+        aparar: bool = True,
         processos: int | None = None,
         progresso: Callable[[int, int], None] = lambda feito, total: None,
     ) -> str:
@@ -141,6 +152,8 @@ class Biblioteca:
         destino.mkdir(parents=True, exist_ok=True)
         if ocr.IDIOMAS.get(idioma) is None:
             raise ErroDeBiblioteca(f"Idioma não previsto: {idioma}")
+        cortes = _tarjas(origem) if aparar and origem.formato == "pdf" else {}
+        metadados = {**origem.metadados, **({"tarjas_retiradas": len(cortes)} if cortes else {})}
         with self.db:
             self.db.execute(
                 "INSERT INTO edicoes(id,revista,numero,arco,idioma,arquivo,formato,total,metadados)"
@@ -156,18 +169,31 @@ class Biblioteca:
                     Path(caminho).name,
                     origem.formato,
                     origem.total,
-                    json.dumps(origem.metadados, ensure_ascii=False),
+                    json.dumps(metadados, ensure_ascii=False),
                 ),
             )
         fila = []
         for p in origem.paginas():
             pid = f"{edicao}/p{p.numero:03d}"
             antes = self.db.execute("SELECT sha256, leitura FROM paginas WHERE id=?", (pid,)).fetchone()
-            arquivo = destino / f"p{p.numero:03d}{p.extensao}"
-            if antes and antes["sha256"] == p.sha256 and antes["leitura"] == VERSAO_DA_LEITURA and arquivo.exists():
+            corte = cortes.get(p.numero)
+            # O corte faz parte da identidade da página: mudou o corte, a página é lida de novo.
+            chave = p.sha256 + ("-" + "-".join(map(str, corte)) if corte else "")
+            arquivo = destino / f"p{p.numero:03d}{'.png' if corte else p.extensao}"
+            if antes and antes["sha256"] == chave and antes["leitura"] == VERSAO_DA_LEITURA and arquivo.exists():
                 continue
-            arquivo.write_bytes(p.dados)
-            fila.append((pid, p.numero, p.nome, p.metodo, p.sha256, p.largura, p.altura, arquivo))
+            largura, altura = p.largura, p.altura
+            if corte:
+                pixels = aparo.aplicar(p.pixels(), corte)
+                altura, largura = pixels.shape[:2]
+                imagem.gravar(arquivo, pixels)  # PNG: sem recomprimir a arte
+            else:
+                arquivo.write_bytes(p.dados)
+            for outro in destino.glob(f"p{p.numero:03d}.*"):
+                if outro != arquivo:
+                    outro.unlink()  # cópia anterior da mesma página, feita por este programa
+            obtida = p.metodo + (", sem as tarjas do conversor" if corte else "")
+            fila.append((pid, p.numero, p.nome, obtida, chave, largura, altura, arquivo))
         feitos = 0
         tarefas = [(str(f[-1]), idioma, com_texto, direita_para_esquerda) for f in fila]
         processos = processos or max(1, min(4, (os.cpu_count() or 2) - 1))
@@ -449,6 +475,8 @@ class Biblioteca:
             ),
             "a_revisar": um("SELECT count(*) FROM paginas WHERE edicao=? AND revisar=1"),
             "textos": um("SELECT count(*) FROM textos t JOIN paginas p ON p.id=t.pagina WHERE p.edicao=?"),
+            "largura": um("SELECT coalesce(min(largura), 0) FROM paginas WHERE edicao=? AND dupla=0"),
+            "tarjas_retiradas": self.edicao(edicao)["metadados"].get("tarjas_retiradas", 0),
         }
 
 

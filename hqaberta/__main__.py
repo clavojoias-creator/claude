@@ -65,11 +65,19 @@ def ler(a) -> None:
             )
         b.importar(
             a.arquivo, a.revista, a.numero, arco=a.arco, idioma=a.idioma or p.idioma, direita_para_esquerda=a.manga,
-            com_texto=not a.sem_texto, processos=a.processos, progresso=_barra,
+            com_texto=not a.sem_texto, aparar=not a.sem_aparar, processos=a.processos, progresso=_barra,
         )  # fmt: skip
         r = b.resumo(e)
         print(f"{a.revista} #{a.numero}: {r['paginas']} páginas, {r['quadros']} quadros, {r['textos']} textos,"
               f" {r['a_revisar']} página(s) para conferir o recorte. {time.time() - t:.0f} s")  # fmt: skip
+        if r["tarjas_retiradas"]:
+            print(f"Tarjas brancas do conversor retiradas em {r['tarjas_retiradas']} página(s).")
+        ampliacao = p.video["largura"] / r["largura"] if r["largura"] else 0
+        if ampliacao > 1.4:
+            print(
+                f"Página com {r['largura']} px de largura: em largura cheia ela é ampliada {ampliacao:.1f}×".replace(".", ",")
+                + ". Se tiver o arquivo original (CBR ou CBZ), ele fica mais nítido."
+            )
         if e not in p.edicoes:
             p.edicoes.append(e)
         p.salvar("ler edição")
@@ -266,6 +274,7 @@ def _argumentos() -> argparse.ArgumentParser:
     x.add_argument("--idioma", choices=sorted(IDIOMAS), help="idioma dos balões")
     x.add_argument("--manga", action="store_true", help="leitura da direita para a esquerda")
     x.add_argument("--sem-texto", action="store_true", help="não lê os balões (mais rápido)")
+    x.add_argument("--sem-aparar", action="store_true", help="mantém as tarjas brancas postas pelo conversor de PDF")
     x.add_argument("--incluir", action="store_true", help="aceita uma edição fora da lista declarada no projeto")
     x.add_argument("--processos", type=int)
     x = cmd("paginas", paginas, "Lista ou classifica páginas (capa, historia, anuncio, creditos, outro)")
