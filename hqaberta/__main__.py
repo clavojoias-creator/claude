@@ -8,6 +8,7 @@ python -m hqaberta sugerir PASTA
 python -m hqaberta planos PASTA lista.txt --tempos tempos.json --saida planos.json
 python -m hqaberta painel PASTA
 python -m hqaberta montar PASTA [--final]
+python -m hqaberta esteira novo|ver|abrir|rodar... PASTA      (o vídeo inteiro, com vários agentes ao mesmo tempo)
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import __version__, camera, conferencia, decupagem, exportar, render, tempo
+from . import __version__, camera, conferencia, decupagem, esteira, exportar, render, tempo
 from .biblioteca import AUTORIZACOES, Biblioteca, ErroDeBiblioteca, id_da_edicao
 from .decupagem import ErroDeDecupagem, Projeto
 from .leitura import fichas, fontes, ocr
@@ -281,6 +282,7 @@ def _argumentos() -> argparse.ArgumentParser:
 
     x = s.add_parser("verificar", help="Mostra o que está instalado e o que falta neste computador")
     x.set_defaults(funcao=verificar)
+    s.add_parser("esteira", help="Organiza as frentes do vídeo entre vários agentes. Veja: esteira --help")
     x = cmd("novo", novo, "Cria um projeto vazio")
     x.add_argument("--titulo", required=True)
     x.add_argument("--id")
@@ -341,6 +343,9 @@ def _argumentos() -> argparse.ArgumentParser:
 
 
 def main(argumentos: list[str] | None = None) -> int:
+    argumentos = sys.argv[1:] if argumentos is None else argumentos
+    if argumentos[:1] == ["esteira"]:
+        return esteira.main(argumentos[1:])
     for saida in (sys.stdout, sys.stderr):
         # O terminal do Windows nem sempre é UTF-8, e um acento não pode derrubar o comando.
         if hasattr(saida, "reconfigure"):

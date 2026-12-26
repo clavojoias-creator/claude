@@ -60,6 +60,17 @@ python -m hqaberta montar projetos/farol --final
 
 Para vídeo vertical, crie o projeto com `--vertical`.
 
+## Vários agentes no mesmo vídeo
+
+A **esteira** divide o vídeo em frentes, diz o que pode começar agora sem ninguém esperar à toa e entrega o pedido pronto de cada agente. Ela só passa pelas aprovações quando uma pessoa aprova.
+
+```powershell
+python -m hqaberta esteira novo videos/010-farol --receita receita.json --lista revista=7,8
+python -m hqaberta esteira abrir videos/010-farol
+```
+
+Comandos, receita e uso com o Claude Code em [docs/esteira.md](docs/esteira.md).
+
 ## O que o programa garante
 
 - **Só a revista certa.** Quadro de edição que não está no projeto é recusado. Com `novo --edicoes 7 8`, a lista fica fechada: outra revista nem é lida por engano.
@@ -94,6 +105,7 @@ A conferência automática não aprova nada. Ela aponta problemas; a aprovação
 | `hqaberta/render.py` | Montagem com ffmpeg |
 | `hqaberta/conferencia.py` | Conferência do plano e do arquivo pronto |
 | `hqaberta/painel/` | Painel local |
+| `hqaberta/esteira.py` | As frentes do vídeo divididas entre vários agentes |
 | `projetos/` | Projetos, revistas, áudios e vídeos. Fica fora do Git |
 
 O formato do `projeto.json`, as regras da câmera e as origens de tempo estão em [docs/decupagem.md](docs/decupagem.md).
