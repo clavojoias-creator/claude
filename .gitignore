@@ -1,0 +1,21 @@
+# Este repositório guarda só o programa. Revistas, áudios, vídeos e projetos ficam no computador.
+projetos/
+*.pdf
+*.cbz
+*.cbr
+*.mp3
+*.wav
+*.mp4
+biblioteca.db*
+
+# Chaves e senhas
+.env*
+*credentials*.json
+token*.json
+
+# Gerados
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+*.lock

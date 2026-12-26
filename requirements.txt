@@ -1,0 +1,23 @@
+# Testado com Python 3.12 no Linux. As mesmas versões têm pacote pronto para Windows em Python 3.12 a 3.14.
+# Também passa nos testes com Python 3.10, numpy 1.26.4, opencv-python 4.10.0.84, pillow 10.4.0 e pypdfium2 4.30.0.
+
+# Obrigatórias
+numpy==2.5.5
+opencv-python==5.1.0.95
+pillow==13.0.0
+pypdfium2==5.16.0
+
+# Leitura dos balões. Sem elas o resto funciona, só que as páginas ficam sem texto.
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+
+# Puxadas pelas de cima, fixadas para a instalação sair sempre igual
+colorama==0.4.6 ; sys_platform == "win32"
+flatbuffers==26.12.11
+packaging==26.4
+protobuf==7.37.1
+pyclipper==1.4.0
+pyyaml==6.0.5
+shapely==2.2.0
+six==1.17.0
+tqdm==4.70.2

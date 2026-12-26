@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decupagem</title>
+<style>
+:root {
+  --fundo: #121418; --placa: #1b1e24; --placa2: #242830; --linha: #333944; --texto: #eceef2; --fraco: #a3acba;
+  --acento: #ffc53d; --inicio: #6cb2ff; --ok: #58c996; --erro: #ff7a70; --aviso: #f6b04a;
+  font: 15px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--texto); background: var(--fundo); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 19px; font-weight: 650; }
+h2 { font-size: 16px; font-weight: 650; }
+h3 { font-size: 13px; font-weight: 600; color: var(--fraco); }
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select, input, textarea { background: var(--placa2); border: 1px solid var(--linha); border-radius: 6px; padding: 5px 11px; }
+button { cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: #5a6474; }
+button:disabled { opacity: .45; cursor: default; }
+button.forte { background: var(--acento); border-color: var(--acento); color: #1b1500; font-weight: 600; }
+button.liso { background: none; border-color: transparent; color: var(--fraco); }
+button.liso:hover { color: var(--texto); }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+textarea { width: 100%; resize: vertical; }
+label { color: var(--fraco); font-size: 13px; }
+.linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fraco { color: var(--fraco); }
+.miudo { font-size: 13px; }
+.num { font-variant-numeric: tabular-nums; }
+.empurra { margin-left: auto; }
+
+header { padding: 12px 18px; background: var(--placa); border-bottom: 1px solid var(--linha); display: grid; gap: 10px; }
+.medidas { display: flex; gap: 26px; flex-wrap: wrap; }
+.medidas div { display: grid; }
+.medidas b { font-size: 17px; font-weight: 600; }
+.barra { width: 120px; height: 5px; border-radius: 3px; background: var(--linha); overflow: hidden; margin-top: 5px; }
+.barra i { display: block; height: 100%; background: var(--ok); }
+#trilho { position: relative; display: flex; gap: 1px; height: 30px; }
+#trilho button { padding: 0; border: 0; border-radius: 2px; background: #5b6880; min-width: 0; flex-basis: 0; }
+#trilho .aprovada { background: var(--ok); } #trilho .reprovada { background: var(--erro); }
+#trilho .pendente { background: repeating-linear-gradient(45deg, var(--aviso) 0 4px, #6b4d1d 4px 8px); }
+#trilho .escolhida { box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--acento); z-index: 1; }
+#agulha { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; pointer-events: none; display: none; z-index: 2; }
+
+nav { display: flex; gap: 4px; padding: 6px 14px 0; background: var(--placa); border-bottom: 1px solid var(--linha); }
+nav button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 7px 12px; color: var(--fraco); }
+nav button[aria-selected=true] { color: var(--texto); border-color: var(--acento); }
+
+main { min-height: 0; }
+.aba { height: 100%; overflow: auto; }
+#decupagem { display: grid; grid-template-columns: minmax(0, 1fr) clamp(400px, 35vw, 620px); overflow: hidden; }
+#lista { overflow: auto; }
+#lado { overflow: auto; border-left: 1px solid var(--linha); background: var(--placa); padding: 14px 16px 60px; display: grid; gap: 18px; align-content: start; }
+#filtros { position: sticky; top: 0; z-index: 3; background: var(--fundo); padding: 9px 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+#filtros button { padding: 3px 10px; border-radius: 99px; font-size: 13px; }
+#filtros button[aria-pressed=true] { background: var(--texto); color: var(--fundo); border-color: var(--texto); }
+
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+th { position: sticky; top: 44px; z-index: 2; background: var(--placa2); text-align: left; font-size: 12px; letter-spacing: .04em; color: var(--fraco); padding: 7px 10px; }
+th:nth-child(1) { width: 76px; } th:nth-child(3) { width: 206px; } th:nth-child(4) { width: 122px; } th:nth-child(5) { width: 17%; } th:nth-child(6) { width: 170px; }
+td { padding: 10px; vertical-align: top; border-bottom: 1px solid var(--linha); overflow-wrap: anywhere; }
+tr.cena { cursor: pointer; }
+tr.cena:hover { background: #181b20; }
+tr.escolhida { background: #22262e !important; box-shadow: inset 3px 0 var(--acento); }
+tr.tocando td:first-child { color: var(--acento); }
+.id { background: none; border: 0; padding: 0; color: var(--fraco); font-size: 13px; }
+mark { background: none; color: var(--acento); text-decoration: underline; text-underline-offset: 3px; }
+.par { display: flex; gap: 4px; } .par img { width: 91px; } .par.uma img { width: 186px; }
+.par img, .cartao img { border-radius: 4px; display: block; background: #000; }
+.vazia { border: 2px dashed var(--aviso); border-radius: 5px; padding: 8px 10px; color: var(--aviso); font-size: 13px; }
+.vazia span { color: var(--texto); display: block; }
+.selo { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 13px; background: var(--placa2); border: 1px solid #55607a; }
+.selo.aprovada, .selo.aprovado { border-color: var(--ok); color: var(--ok); } .selo.reprovada, .selo.reprovado { border-color: var(--erro); color: var(--erro); }
+.selo.pendente { border-color: var(--aviso); color: var(--aviso); }
+.erro { color: var(--erro); } .aviso { color: var(--aviso); } .ok { color: var(--ok); }
+.achado { font-size: 13px; margin-top: 4px; }
+.botoes { display: flex; gap: 5px; margin-top: 7px; } .botoes button { padding: 3px 8px; font-size: 13px; }
+.junto { white-space: nowrap; }
+
+section { display: grid; gap: 9px; }
+video { width: 100%; background: #000; border-radius: 6px; display: block; max-height: 46vh; }
+.palco { width: 100%; background: #08090b; border-radius: 6px; touch-action: none; display: block; max-height: 62vh; cursor: grab; }
+.palco.marcando { cursor: crosshair; }
+.telas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.palco text { paint-order: stroke; stroke: #000b; stroke-width: 9; font-weight: 600; }
+.telas button { padding: 4px; text-align: left; font-size: 13px; }
+.telas svg { width: 100%; display: block; border-radius: 3px; background: #08090b; margin-top: 3px; }
+.telas button[aria-pressed=true].ini { border-color: var(--inicio); box-shadow: 0 0 0 1px var(--inicio); }
+.telas button[aria-pressed=true].fim { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+input[type=range] { width: 100%; padding: 0; accent-color: var(--acento); }
+.palavras { display: flex; flex-wrap: wrap; gap: 3px; }
+.palavras button { padding: 1px 6px; border-color: transparent; }
+.palavras .antes { color: var(--fraco); background: none; }
+.palavras button[aria-pressed=true] { background: var(--acento); color: #1b1500; }
+.palavras .corte { width: 2px; background: var(--acento); margin: 0 4px; }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.cartao { white-space: normal; padding: 5px; text-align: left; font-size: 12px; display: grid; gap: 4px; align-content: start; }
+.cartao img { width: 100%; max-height: 130px; object-fit: contain; }
+.cartao[aria-pressed=true] { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+details { border-top: 1px solid var(--linha); padding-top: 10px; } summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+.folga { padding: 18px 22px 60px; display: grid; gap: 22px; max-width: 1500px; }
+.texto { max-width: 74ch; font-size: 17px; line-height: 1.75; }
+.texto button { white-space: normal; background: none; border: 0; padding: 0; text-align: left; display: inline; line-height: inherit; border-radius: 2px; }
+.texto button:hover { background: var(--placa2); } .texto .pendente { border-bottom: 2px dashed var(--aviso); } .texto .aprovada { border-bottom: 2px solid var(--ok); }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.simples { width: auto; table-layout: auto; } .simples th, .simples td { position: static; padding: 7px 14px 7px 10px; width: auto !important; }
+#recado { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2b303a; border: 1px solid #596377; border-radius: 8px; padding: 11px 18px; max-width: 70ch; box-shadow: 0 8px 30px #000a; display: none; z-index: 9; }
+#recado.erro { border-color: var(--erro); color: var(--texto); }
+@media (max-width: 1050px) {
+  #decupagem { grid-template-columns: 1fr; overflow: auto; } #lista, #lado { overflow: visible; } #lado { border-left: 0; border-top: 1px solid var(--linha); order: -1; }
+  th { top: 0; position: static; } .duo { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="linha">
+    <div><h1 id="titulo">Abrindo o projeto…</h1><p id="resumo" class="fraco miudo"></p></div>
+    <div class="linha empurra">
+      <span id="andamento" class="fraco miudo" role="status"></span>
+      <button id="desfazer" title="Volta o projeto para antes da última mudança">Desfazer</button>
+      <button id="previa">Montar prévia</button>
+      <button id="tecnica" title="Com a fala e a origem de cada imagem embaixo">Prévia com legendas técnicas</button>
+      <button id="final">Montar versão final</button>
+      <button id="aprovarTudo" class="forte">Aprovar decupagem</button>
+    </div>
+  </div>
+  <div class="medidas" id="medidas"></div>
+  <div id="trilho" role="group" aria-label="Linha do tempo das cenas"><span id="agulha"></span></div>
+</header>
+<nav role="tablist" id="abas"></nav>
+<main>
+  <div class="aba" id="decupagem">
+    <div id="lista">
+      <div id="filtros" role="group" aria-label="Filtrar cenas"></div>
+      <table><thead><tr><th>TEMPO</th><th>NARRAÇÃO</th><th>IMAGEM</th><th>ORIGEM</th><th>MOVIMENTO</th><th>STATUS</th></tr></thead><tbody id="cenas"></tbody></table>
+    </div>
+    <aside id="lado" aria-label="Cena escolhida"></aside>
+  </div>
+  <div class="aba" id="roteiro" hidden></div>
+  <div class="aba" id="videos" hidden></div>
+  <div class="aba" id="conferencia" hidden></div>
+</main>
+<div id="recado" role="alert"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const MOV = { "": "Automático", parado: "Câmera parada", aproximar: "Aproximar", afastar: "Afastar", pan_horizontal: "Percorrer na horizontal",
+  pan_vertical: "Percorrer na vertical", diagonal: "Percorrer na diagonal", entre_personagens: "De um personagem ao outro", revelar: "Revelar na hora certa" };
+const TRANS = { "": "Automática", corte: "Corte seco", mesma_pagina: "Desliza na mesma página", fusao: "Fusão", deslizar: "Vira a página", escurecer: "Escurece e volta" };
+const SIT = { sugerida: "Para conferir", pendente: "Sem imagem", aprovada: "Aprovada", reprovada: "Reprovada" };
+const IDIOMA = { pt: "Português", en: "Inglês", es: "Espanhol" };
+const FILTROS = { Todas: () => true, "Sem imagem": c => !c.quadro, "Para conferir": c => c.situacao === "sugerida", "Com erro": c => c.avisos.some(a => a.nivel === "erro"),
+  "Com aviso": c => c.avisos.length, Reprovadas: c => c.situacao === "reprovada", Aprovadas: c => c.situacao === "aprovada" };
+let S = null, sel = null, filtro = "Todas", aba = "decupagem", paginas = null, monitor = { tipo: "inteiro", url: "" };
+const detalhes = new Map();
+
+// ---------------------------------------------------------------- miudezas
+function el(tag, props = {}, ...filhos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v === true ? "" : v);
+  }
+  e.append(...filhos.flat().filter(f => f !== null && f !== undefined && f !== false));
+  return e;
+}
+function svg(tag, props = {}, ...filhos) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(props)) if (v !== undefined && v !== null) e.setAttribute(k, v);
+  e.append(...filhos.flat().filter(Boolean));
+  return e;
+}
+const virgula = (n, casas = 1) => n.toFixed(casas).replace(".", ",");
+function relogio(s) { const d = Math.round(s * 10), m = Math.floor(d / 600); return `${m}:${virgula((d - m * 600) / 10).padStart(4, "0")}`; }
+let sumir;
+function recado(texto, erro) {
+  $("recado").textContent = texto; $("recado").className = erro ? "erro" : ""; $("recado").style.display = "block";
+  clearTimeout(sumir); sumir = setTimeout(() => $("recado").style.display = "none", erro ? 9000 : 3500);
+}
+async function ler(url) {
+  const r = await fetch(url); const d = await r.json();
+  if (!r.ok) throw new Error(d.erro || "Falha ao ler"); return d;
+}
+async function pedir(url, corpo = {}) {
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Painel": "1" }, body: JSON.stringify(corpo) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro || "O pedido falhou");
+    return d;
+  } catch (e) { recado(e instanceof TypeError ? "O painel não respondeu. Ele ainda está aberto no terminal?" : e.message, true); return null; }
+}
+async function mudar(id, acao, dados = {}) {
+  const d = await pedir(`/api/cena/${id}`, { acao, ...dados });
+  if (d) aplicar(d);
+  return !!d;
+}
+const cena = id => S.cenas.find(c => c.id === id);
+const opcoes = (mapa, atual) => Object.entries(mapa).map(([v, n]) => el("option", { value: v, selected: v === atual }, n));
+
+// --------------------------------------------------------------- cabeçalho
+function aplicar(estado) {
+  S = estado;
+  if (!sel || !S.cenas.some(c => c.id === sel)) sel = S.cenas[0]?.id ?? null;
+  document.title = `Decupagem: ${S.titulo}`;
+  $("titulo").textContent = S.titulo;
+  const erros = S.gerais.concat(S.cenas.flatMap(c => c.avisos)), graves = erros.filter(a => a.nivel === "erro").length;
+  $("resumo").textContent = `${IDIOMA[S.idioma] ?? S.idioma} · ${S.situacao === "aprovado" ? "Decupagem aprovada" : "Decupagem em revisão"}`;
+  $("medidas").replaceChildren(
+    medida(S.tempo_real ? "Duração, pela narração" : "Duração estimada, sem narração", relogio(S.duracao)),
+    medida("Cobertura visual", `${Math.floor(S.cobertura * 100)}%`, S.cobertura),
+    medida("Cenas aprovadas", `${S.aprovadas} de ${S.cenas.length}`, S.cenas.length ? S.aprovadas / S.cenas.length : 0),
+    medida("Sem imagem", String(S.pendentes)), medida("Erros", String(graves)), medida("Avisos", String(erros.length - graves)));
+  $("trilho").replaceChildren(...S.cenas.map(c => el("button", { style: `flex-grow:${c.duracao}`, className: c.situacao + (c.id === sel ? " escolhida" : ""),
+    title: `${c.id}, ${relogio(c.inicio)}: ${c.narracao}`, "aria-label": `${c.id}: ${c.narracao}`, onclick: () => escolher(c.id, true) })), el("span", { id: "agulha" }));
+  $("desfazer").disabled = !S.desfazer;
+  $("aprovarTudo").disabled = !S.cenas.length || S.aprovadas < S.cenas.length || S.situacao === "aprovado";
+  $("final").disabled = !S.tempo_real || !!S.pendentes;
+  $("final").title = !S.tempo_real ? "Precisa da narração real" : S.pendentes ? "Há cenas sem imagem" : "Montagem em qualidade máxima";
+  desenharAbas(); desenharCenas(); desenharLado(); desenharRoteiro(); desenharVideos(); desenharConferencia(); acompanhar();
+}
+function medida(nome, valor, fracao) {
+  return el("div", {}, el("span", { className: "fraco miudo" }, nome), el("b", { className: "num" }, valor),
+    fracao !== undefined && el("span", { className: "barra" }, el("i", { style: `width:${fracao * 100}%` })));
+}
+function desenharAbas() {
+  const n = S.gerais.length + S.cenas.filter(c => c.avisos.length).length;
+  const nomes = { decupagem: "Decupagem", roteiro: "Roteiro", videos: `Vídeos e versões (${S.videos.length})`, conferencia: `Conferência (${n})` };
+  $("abas").replaceChildren(...Object.entries(nomes).map(([k, nome]) => el("button", { role: "tab", "aria-selected": String(aba === k), onclick: () => irPara(k) }, nome)));
+}
+function irPara(k) { aba = k; for (const x of document.querySelectorAll(".aba")) x.hidden = x.id !== k; $("decupagem").style.display = k === "decupagem" ? "" : "none"; desenharAbas(); }
+function escolher(id, rolar) {
+  sel = id;
+  if (aba !== "decupagem") irPara("decupagem");
+  for (const tr of document.querySelectorAll("tr.cena")) tr.classList.toggle("escolhida", tr.dataset.id === id);
+  S.cenas.forEach((c, i) => $("trilho").children[i].classList.toggle("escolhida", c.id === id));
+  if (rolar) document.querySelector("tr.escolhida")?.scrollIntoView({ block: "center" });
+  monitor = { tipo: "inteiro", url: "" };
+  desenharLado();
+}
+
+// ------------------------------------------------------------------ tabela
+function desenharCenas() {
+  $("filtros").replaceChildren(...Object.entries(FILTROS).map(([n, f]) => [n, S.cenas.filter(f).length]).filter(([n, q]) => q || n === filtro || n === "Todas")
+    .map(([n, q]) => el("button", { "aria-pressed": String(n === filtro), onclick: () => { filtro = n; desenharCenas(); } }, `${n} ${q}`)));
+  const lista = S.cenas.filter(FILTROS[filtro]);
+  $("cenas").replaceChildren(...lista.map(linha));
+  if (!lista.length) $("cenas").append(el("tr", {}, el("td", { colSpan: 6, className: "fraco" }, S.cenas.length ? "Nenhuma cena neste filtro." : "O projeto ainda não tem cenas. Rode a decupagem no terminal e recarregue esta página.")));
+}
+function comPalavra(c) {
+  if (!c.palavra_movimento) return [c.narracao];
+  const i = c.narracao.lastIndexOf(c.palavra_movimento);
+  return i < 0 ? [c.narracao] : [c.narracao.slice(0, i), el("mark", { title: "Palavra que move a câmera" }, c.palavra_movimento), c.narracao.slice(i + c.palavra_movimento.length)];
+}
+function linha(c) {
+  const src = p => `/img/cena/${c.id}/${p}?${c.marca}`, parada = c.movimento === "parado";
+  const visual = c.quadro ? el("div", { className: "par" + (parada ? " uma" : "") }, el("img", { src: src("ini"), loading: "lazy", alt: c.descricao || "Início da cena" }),
+      !parada && el("img", { src: src("fim"), loading: "lazy", alt: "Fim da cena" }))
+    : el("div", { className: "vazia" }, "Imagem pendente", el("span", {}, c.necessidade || "Nenhum quadro escolhido."));
+  const achados = c.avisos.slice().sort((a, b) => (a.nivel === "erro" ? 0 : 1) - (b.nivel === "erro" ? 0 : 1));
+  const parar = f => ev => { ev.stopPropagation(); f(); };
+  return el("tr", { className: "cena" + (c.id === sel ? " escolhida" : ""), "data-id": c.id, onclick: () => escolher(c.id) },
+    el("td", { className: "num" }, el("div", {}, relogio(c.inicio)), el("div", { className: "fraco miudo" }, `${virgula(c.duracao)} s`), el("button", { className: "id" }, c.id)),
+    el("td", {}, comPalavra(c), c.comentario && el("p", { className: "aviso miudo" }, `Comentário: ${c.comentario}`)),
+    el("td", {}, visual),
+    el("td", { className: "miudo" }, c.quadro ? [el("div", {}, `${c.revista} #${c.edicao}`), el("div", { className: "fraco" }, el("span", { className: "junto" }, `página ${c.pagina_arquivo},`), " ", c.pagina_impressa && el("span", { className: "junto" }, `impressa ${c.pagina_impressa}, `), el("span", { className: "junto" }, `quadro ${c.numero_quadro}`))]
+      : el("span", { className: "fraco" }, c.origem || "Sem origem")),
+    el("td", { className: "miudo" }, c.quadro && [el("div", {}, MOV[c.movimento]), el("div", { className: "fraco" }, c.justificativa), el("div", { className: "fraco" }, `Entrada: ${TRANS[c.transicao].toLowerCase()}`)]),
+    el("td", {}, el("span", { className: "selo " + c.situacao }, SIT[c.situacao]),
+      c.quadro && c.situacao === "sugerida" && el("div", { className: "fraco miudo" }, `Confiança ${Math.round(c.confianca * 100)}%`),
+      achados.slice(0, 2).map(a => el("div", { className: "achado " + a.nivel }, a.detalhe)), achados.length > 2 && el("div", { className: "fraco miudo" }, `e mais ${achados.length - 2}`),
+      el("div", { className: "botoes" }, c.situacao === "aprovada" ? el("button", { onclick: parar(() => mudar(c.id, "reabrir")) }, "Reabrir")
+        : [c.quadro && el("button", { onclick: parar(() => mudar(c.id, "aprovar")) }, "Aprovar"), c.situacao !== "reprovada" && c.quadro && el("button", { onclick: parar(() => reprovar(c.id)) }, "Reprovar")])));
+}
+async function reprovar(id) {
+  const motivo = prompt("O que está errado nesta cena?", cena(id).comentario);
+  if (motivo !== null) await mudar(id, "reprovar", { comentario: motivo });
+}
+
+// -------------------------------------------------------------------- lado
+function desenharLado() {
+  const c = sel && cena(sel), lado = $("lado");
+  if (!c) { lado.replaceChildren(el("p", { className: "fraco" }, "Escolha uma cena.")); return; }
+  const i = S.cenas.indexOf(c), fixa = c.situacao === "aprovada";
+  const topo = el("section", {},
+    el("div", { className: "linha" }, el("h2", {}, `Cena ${c.id}`), el("span", { className: "fraco num" }, `${relogio(c.inicio)} a ${relogio(c.termino)}`), el("span", { className: "selo " + c.situacao }, SIT[c.situacao]),
+      el("span", { className: "empurra linha" }, el("button", { disabled: !i, onclick: () => escolher(S.cenas[i - 1].id, true), title: "Seta para cima" }, "Anterior"),
+        el("button", { disabled: i === S.cenas.length - 1, onclick: () => escolher(S.cenas[i + 1].id, true), title: "Seta para baixo" }, "Próxima"))),
+    el("p", {}, comPalavra(c)));
+  const partes = [topo, blocoMonitor(c)];
+  if (fixa) partes.push(el("p", { className: "fraco" }, "Cena aprovada: o enquadramento não muda mais. Reabra se precisar corrigir."));
+  else {
+    if (c.quadro) partes.push(blocoEnquadramento(c), blocoMovimento(c));
+    partes.push(blocoImagem(c), blocoSincronia(c, i));
+  }
+  partes.push(blocoComentario(c), blocoFicha(c));
+  lado.replaceChildren(...partes);
+}
+function blocoMonitor(c) {
+  const v = S.videos[0], onde = v?.cenas[c.id];
+  const nota = el("p", { className: "fraco miudo" });
+  const video = el("video", { controls: true, preload: "metadata" });
+  const inteiro = () => {
+    monitor.tipo = "inteiro"; video.src = `/midia/saida/${encodeURIComponent(v.nome)}#t=${onde ? (onde[0] + Math.min(.7, (onde[1] - onde[0]) / 3)).toFixed(2) : 0}`;
+    nota.textContent = v.mudaram.includes(c.id) ? `${v.nome}: esta cena mudou depois dessa montagem.` : v.nome;
+  };
+  const so = async () => {
+    nota.textContent = "Montando só este trecho…"; botao.disabled = true;
+    const d = await pedir(`/api/previa/${c.id}`); botao.disabled = false;
+    if (!d || sel !== c.id) { nota.textContent = ""; return; }
+    monitor.tipo = "cena"; video.src = d.url; video.style.display = ""; nota.textContent = "Só esta cena, já com as últimas mudanças."; video.play().catch(() => {});
+  };
+  const botao = el("button", { onclick: so }, "Montar só este trecho");
+  video.addEventListener("timeupdate", () => { if (monitor.tipo === "inteiro") tocarEm(video.currentTime, v); });
+  if (v) inteiro(); else { video.style.display = "none"; nota.textContent = "Ainda não há vídeo montado deste projeto."; }
+  return el("section", {}, video, el("div", { className: "linha" }, botao, v && el("button", { onclick: inteiro }, "Ver no vídeo inteiro"), nota));
+}
+function tocarEm(t, v) {
+  const id = Object.entries(v.cenas).find(([, [a, b]]) => a <= t && t < b)?.[0];
+  for (const tr of document.querySelectorAll("tr.cena")) tr.classList.toggle("tocando", tr.dataset.id === id);
+  const a = $("agulha"); a.style.display = "block"; a.style.left = `${Math.min(100, 100 * t / S.duracao)}%`;
+}
+async function detalhe(pagina) {
+  if (!detalhes.has(pagina)) detalhes.set(pagina, ler(`/api/pagina/${pagina}`));
+  return detalhes.get(pagina);
+}
+const paginaDe = quadro => quadro.slice(0, quadro.lastIndexOf("/"));
+const caixaSvg = ([x, y, w, h], r) => ({ x: x * 1000, y: y * 1000 * r, width: w * 1000, height: h * 1000 * r });
+const pontosSvg = (p, r) => p.map(([x, y]) => `${x * 1000},${y * 1000 * r}`).join(" ");
+
+// ------------------------------------------------------------ enquadramento
+function blocoEnquadramento(c) {
+  const lugar = el("section", {}, el("h3", {}, "Enquadramento"), el("p", { className: "fraco miudo" }, "Carregando a página…"));
+  detalhe(paginaDe(c.quadro)).then(p => { if (sel === c.id) montarEnquadramento(c, p, lugar); }).catch(e => recado(e.message, true));
+  return lugar;
+}
+function montarEnquadramento(c, p, lugar) {
+  const r = p.altura / p.largura, tela = S.video.largura / S.video.altura;
+  const v = { ini: [...c.enquadramento_inicial], fim: [...c.enquadramento_final] };
+  let ativo = "fim", inteira = false, marcando = null;
+  const janela = ([cx, cy, l]) => ({ x: (cx - l / 2) * 1000, y: cy * 1000 * r - l * 500 / tela, width: l * 1000, height: l * 1000 / tela });
+  const foto = () => svg("image", { href: `/img/pagina/${p.id}`, x: 0, y: 0, width: 1000, height: 1000 * r, preserveAspectRatio: "none" });
+  const rects = { ini: svg("rect", { fill: "none", stroke: "#6cb2ff", "stroke-width": 7 }), fim: svg("rect", { fill: "none", stroke: "#ffc53d", "stroke-width": 7 }) };
+  const nomes = { ini: svg("text", { fill: "#6cb2ff" }, "início"), fim: svg("text", { fill: "#ffc53d" }, "fim") };
+  const ponto = svg("rect", { fill: "#fff2", stroke: "#fff", "stroke-width": 4, "stroke-dasharray": "14 10" });
+  const palco = svg("svg", { class: "palco", role: "img", "aria-label": "Página com os enquadramentos de início e fim" }, foto(),
+    p.quadros.map(q => svg("polygon", { points: pontosSvg(q.poligono, r), fill: "none", stroke: q.id === c.quadro ? "#fff" : "#fff8", "stroke-width": q.id === c.quadro ? 4 : 2 })),
+    ponto, rects.ini, rects.fim, nomes.ini, nomes.fim);
+  const mini = { ini: svg("svg", { preserveAspectRatio: "xMidYMid meet" }, foto()), fim: svg("svg", { preserveAspectRatio: "xMidYMid meet" }, foto()) };
+  const escala = el("input", { type: "range", min: .3, max: Math.max(1.6, v.ini[2] * 1.15), step: .005, "aria-label": "Distância da câmera", oninput: () => { v[ativo][2] = +escala.value; pintar(); } });
+  const telas = ["ini", "fim"].map(k => el("button", { className: k, onclick: () => { ativo = k; pintar(); } }, k === "ini" ? "Início da cena" : "Fim da cena", mini[k]));
+  const salvar = el("button", { className: "forte", disabled: true, onclick: () => mudar(c.id, "enquadrar", { inicial: v.ini, final: v.fim, justificativa: motivo.value }) }, "Salvar enquadramento");
+  const motivo = el("input", { placeholder: "Por que a câmera faz isso? (opcional)", style: "width:100%", value: c.ajuste_manual ? c.justificativa : "" });
+  const marcar = el("button", { onclick: () => { marcando = marcando ? null : { on: true }; pintar(); } }, "Marcar ponto de interesse");
+  let regiao = c.regiao_interesse;
+  function pintar() {
+    for (const k of ["ini", "fim"]) {
+      const j = janela(v[k]);
+      for (const [a, b] of Object.entries(j)) rects[k].setAttribute(a, b);
+      rects[k].setAttribute("stroke-opacity", k === ativo ? 1 : .55);
+      nomes[k].setAttribute("x", j.x + 14); nomes[k].setAttribute("y", j.y + (k === "ini" ? 40 : j.height - 16)); nomes[k].setAttribute("font-size", 34);
+      mini[k].setAttribute("viewBox", `${j.x} ${j.y} ${j.width} ${j.height}`);
+    }
+    telas.forEach((t, i) => t.setAttribute("aria-pressed", String((i ? "fim" : "ini") === ativo)));
+    ponto.style.display = regiao ? "" : "none";
+    if (regiao) for (const [a, b] of Object.entries(caixaSvg(regiao, r))) ponto.setAttribute(a, b);
+    escala.value = v[ativo][2]; palco.classList.toggle("marcando", !!marcando);
+    marcar.textContent = marcando ? "Arraste sobre a página para marcar" : "Marcar ponto de interesse";
+    salvar.disabled = JSON.stringify([v.ini, v.fim]) === JSON.stringify([c.enquadramento_inicial, c.enquadramento_final]);
+  }
+  function vista() {
+    const q = caixaSvg(c.caixa_quadro, r), todos = [q, janela(c.enquadramento_inicial), janela(c.enquadramento_final)];
+    let x0 = Math.min(...todos.map(b => b.x)) - 40, y0 = Math.min(...todos.map(b => b.y)) - 40, x1 = Math.max(...todos.map(b => b.x + b.width)) + 40, y1 = Math.max(...todos.map(b => b.y + b.height)) + 40;
+    if (inteira) [x0, y0, x1, y1] = [Math.min(x0, -40), Math.min(y0, -40), Math.max(x1, 1040), Math.max(y1, 1000 * r + 40)];
+    palco.setAttribute("viewBox", `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+  }
+  const lugarNaPagina = ev => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(palco.getScreenCTM().inverse()); return [q.x / 1000, q.y / 1000 / r]; };
+  let pega = null;
+  palco.addEventListener("pointerdown", ev => { palco.setPointerCapture(ev.pointerId); pega = { de: lugarNaPagina(ev), v: [...v[ativo]] }; ev.preventDefault(); });
+  palco.addEventListener("pointermove", ev => {
+    if (!pega) return;
+    const [x, y] = lugarNaPagina(ev), [a, b] = pega.de;
+    if (marcando) { const x0 = Math.max(0, Math.min(a, x)), y0 = Math.max(0, Math.min(b, y)); regiao = [x0, y0, Math.min(1, Math.max(a, x)) - x0, Math.min(1, Math.max(b, y)) - y0]; }
+    else { v[ativo][0] = Math.min(1.1, Math.max(-.1, pega.v[0] + x - a)); v[ativo][1] = Math.min(1.1, Math.max(-.1, pega.v[1] + y - b)); }
+    pintar();
+  });
+  palco.addEventListener("pointerup", async () => {
+    pega = null;
+    if (!marcando) return;
+    marcando = null;
+    if (regiao[2] < .01 || regiao[3] < .01) { regiao = c.regiao_interesse; pintar(); return; }
+    if (!await mudar(c.id, "camera", { regiao_interesse: regiao.map(x => +x.toFixed(5)), movimento: c.movimento_pedido || "aproximar" })) { regiao = c.regiao_interesse; pintar(); }
+  });
+  palco.addEventListener("wheel", ev => { ev.preventDefault(); v[ativo][2] = Math.min(+escala.max, Math.max(.3, v[ativo][2] * (ev.deltaY > 0 ? 1.03 : .97))); pintar(); }, { passive: false });
+  vista(); pintar();
+  lugar.replaceChildren(
+    el("div", { className: "linha" }, el("h3", {}, "Enquadramento"), c.ajuste_manual && el("span", { className: "selo" }, "definido à mão"),
+      el("button", { className: "liso empurra", onclick: ev => { inteira = !inteira; ev.target.textContent = inteira ? "Ver só o quadro" : "Ver a página inteira"; vista(); } }, "Ver a página inteira")),
+    el("div", { className: "telas" }, telas), palco,
+    el("p", { className: "fraco miudo" }, "Arraste a página para mover o enquadramento escolhido. A barra ou a roda do mouse aproxima e afasta."), escala, motivo,
+    el("div", { className: "linha" }, salvar, el("button", { onclick: () => { v.fim = [...v.ini]; pintar(); } }, "Deixar parada"), marcar,
+      regiao && el("button", { onclick: () => mudar(c.id, "camera", { regiao_interesse: null, palavra_movimento: "", movimento: "" }) }, "Tirar o ponto"),
+      (c.ajuste_manual || c.movimento_pedido) && el("button", { onclick: () => mudar(c.id, "automatico") }, "Voltar ao automático")));
+}
+
+// ---------------------------------------------------------------- movimento
+function blocoMovimento(c) {
+  const mov = el("select", { id: "mov", onchange: () => mudar(c.id, "camera", { movimento: mov.value }).then(ok => { if (!ok) mov.value = c.movimento_pedido; }) }, opcoes(MOV, c.movimento_pedido));
+  const tr = el("select", { id: "tr", onchange: () => mudar(c.id, "camera", { transicao: tr.value }) }, opcoes(TRANS, c.extra.transicao_manual ? c.transicao : ""));
+  const palavras = c.narracao.split(" ").map(p => el("button", { "aria-pressed": String(p === c.palavra_movimento), onclick: () => mudar(c.id, "camera", { palavra_movimento: p === c.palavra_movimento ? "" : p }) }, p));
+  return el("section", {}, el("h3", {}, "Movimento e entrada"),
+    el("div", { className: "linha" }, el("label", { htmlFor: "mov" }, "Câmera"), mov, el("label", { htmlFor: "tr" }, "Entrada"), tr),
+    el("p", { className: "miudo" }, el("span", { className: "fraco" }, "Agora: "), `${MOV[c.movimento].toLowerCase()}. `, el("span", { className: "fraco" }, c.justificativa)),
+    c.regiao_interesse && el("div", {}, el("p", { className: "fraco miudo" }, "Palavra em que a câmera chega ao ponto marcado:"), el("div", { className: "palavras" }, palavras)));
+}
+
+// ------------------------------------------------------------- trocar imagem
+function blocoImagem(c) {
+  const resultado = el("div", { className: "grade" });
+  const caixa = el("input", { type: "search", placeholder: "Procure pelo que o quadro mostra: noiva, chuva, telhado", style: "flex:1", "aria-label": "Procurar quadro" });
+  let espera;
+  const procurar = async () => {
+    const q = caixa.value.trim(); if (!q) { resultado.replaceChildren(); return; }
+    const lista = await ler(`/api/buscar?q=${encodeURIComponent(q)}`).catch(e => { recado(e.message, true); return []; });
+    if (caixa.value.trim() !== q) return;
+    resultado.replaceChildren(...(lista.length ? lista.map(cartaoDeQuadro) : [el("p", { className: "fraco miudo" }, "Nenhum quadro descrito com essas palavras. Veja pelas páginas.")]));
+  };
+  const cartaoDeQuadro = q => el("button", { className: "cartao", title: q.descricao, onclick: () => usar(q.id) }, el("img", { src: `/img/quadro/${q.id}`, loading: "lazy", alt: "" }), el("span", { className: "fraco" }, q.id), q.descricao.slice(0, 90));
+  const usar = id => mudar(c.id, "trocar_imagem", { quadro: id });
+  caixa.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(procurar, 250); });
+  const abrirPagina = async p => {
+    const d = await detalhe(p.id), r = d.altura / d.largura;
+    resultado.replaceChildren(el("div", { style: "grid-column:1/-1", className: "linha" }, el("button", { onclick: verPaginas }, "Todas as páginas"), el("span", { className: "fraco miudo" }, `${p.id}: clique no quadro que vai entrar`)),
+      el("div", { style: "grid-column:1/-1" }, svg("svg", { viewBox: `0 0 1000 ${1000 * r}`, style: "width:100%;display:block" }, svg("image", { href: `/img/pagina/${p.id}`, width: 1000, height: 1000 * r }),
+        d.quadros.map(q => { const g = svg("polygon", { points: pontosSvg(q.poligono, r), fill: "#ffc53d22", stroke: "#ffc53d", "stroke-width": 5, style: "cursor:pointer", tabindex: 0, role: "button", "aria-label": `Quadro ${q.ordem}` }, svg("title", {}, `${q.ordem}: ${q.descricao || "sem descrição"}`)); g.addEventListener("click", () => usar(q.id)); g.addEventListener("keydown", ev => { if (ev.key === "Enter") usar(q.id); }); return g; }))));
+  };
+  const verPaginas = async () => {
+    paginas ??= await ler("/api/paginas");
+    resultado.replaceChildren(...paginas.map(p => el("button", { className: "cartao", onclick: () => abrirPagina(p) }, el("img", { src: `/img/mini/${p.id}`, loading: "lazy", alt: "" }), `${p.edicao}, página ${p.numero}`)));
+  };
+  return el("details", { open: !c.quadro }, el("summary", {}, c.quadro ? "Trocar a imagem" : "Escolher a imagem"),
+    !c.quadro && c.necessidade && el("p", { className: "miudo" }, el("span", { className: "fraco" }, "Precisa mostrar: "), c.necessidade),
+    el("div", { className: "linha", style: "margin:8px 0" }, caixa, el("button", { onclick: verPaginas }, "Ver páginas")), resultado);
+}
+
+// ----------------------------------------------------------------- sincronia
+function blocoSincronia(c, i) {
+  const antes = i ? S.cenas[i - 1] : null, [a, b] = c.palavras;
+  let escolhida = null;
+  const cortar = el("button", { disabled: true, onclick: () => mudar(c.id, "corte", { palavra: escolhida }) }, "Começar a cena nesta palavra");
+  const dividir = el("button", { disabled: true, onclick: () => mudar(c.id, "dividir", { palavra: escolhida }) }, "Dividir a cena aqui");
+  const botao = k => el("button", { className: k < a ? "antes" : "", title: relogio(S.palavras[k][1]), onclick: ev => {
+    escolhida = k; for (const x of lista.children) x.setAttribute("aria-pressed", "false"); ev.currentTarget.setAttribute("aria-pressed", "true");
+    cortar.disabled = !i || k === a || k <= antes.palavras[0]; dividir.disabled = k <= a;
+  } }, S.palavras[k][0]);
+  const lista = el("div", { className: "palavras" });
+  if (antes) for (let k = antes.palavras[0]; k < a; k++) lista.append(botao(k));
+  lista.append(el("span", { className: "corte", title: "Início atual da cena" }));
+  for (let k = a; k < b; k++) lista.append(botao(k));
+  const fino = d => mudar(c.id, "ajustar_inicio", { segundos: Math.round((c.ajuste_inicio + d) * 100) / 100 });
+  return el("details", {}, el("summary", {}, "Corrigir a sincronia"),
+    el("p", { className: "fraco miudo" }, "Clique na palavra em que esta imagem deve entrar. Em cinza, a fala da cena anterior."), lista,
+    el("div", { className: "linha", style: "margin-top:9px" }, cortar, dividir),
+    i > 0 && el("div", { className: "linha", style: "margin-top:9px" }, el("span", { className: "fraco miudo" }, `Acerto fino: ${c.ajuste_inicio >= 0 ? "+" : "−"}${virgula(Math.abs(c.ajuste_inicio))} s`),
+      el("button", { onclick: () => fino(-.1) }, "0,1 s antes"), el("button", { onclick: () => fino(.1) }, "0,1 s depois")));
+}
+function blocoComentario(c) {
+  const t = el("textarea", { rows: 2, value: c.comentario, placeholder: "Anote o que mudar nesta cena", "aria-label": "Comentário" });
+  return el("section", {}, el("h3", {}, "Comentário"), t, el("div", { className: "linha" }, el("button", { onclick: () => mudar(c.id, "comentar", { comentario: t.value }) }, "Salvar comentário"),
+    c.situacao === "aprovada" ? el("button", { onclick: () => mudar(c.id, "reabrir") }, "Reabrir cena")
+      : c.quadro && [el("button", { className: "forte empurra", onclick: () => mudar(c.id, "aprovar") }, "Aprovar cena"), el("button", { onclick: () => mudar(c.id, "reprovar", { comentario: t.value }) }, "Reprovar")]));
+}
+function blocoFicha(c) {
+  const item = (n, v) => v && el("p", { className: "miudo" }, el("span", { className: "fraco" }, `${n}: `), v);
+  return el("details", {}, el("summary", {}, "O que o quadro mostra"), item("Origem", c.origem), item("Descrição", c.descricao), item("Acontecimento", c.acontecimento), item("Personagens", c.personagens.join(", ")),
+    item("Emoção", c.emocao), item("Confiança", `${Math.round(c.confianca * 100)}%${c.motivos.length ? `. ${c.motivos.join(" ")}` : ""}`), item("Escolhido por", c.extra.escolhido_por));
+}
+
+// ------------------------------------------------------------------- roteiro
+function desenharRoteiro() {
+  // Os parágrafos do roteiro só valem se as palavras batem com a narração.
+  const blocos = S.roteiro.split(/\n\s*\n/).map(b => b.split(/\s+/).filter(Boolean).length).filter(Boolean);
+  const quebras = new Set(); let soma = 0;
+  if (blocos.reduce((a, b) => a + b, 0) === S.palavras.length) for (const n of blocos) quebras.add(soma += n);
+  const paragrafos = [[]];
+  for (const c of S.cenas) {
+    paragrafos.at(-1).push(el("button", { className: c.situacao, title: c.origem || "Sem imagem", onclick: () => escolher(c.id, true) }, c.narracao), " ");
+    if (quebras.has(c.palavras[1])) paragrafos.push([]);
+  }
+  $("roteiro").replaceChildren(el("div", { className: "folga" }, el("p", { className: "fraco" }, "Cada trecho é uma imagem. Tracejado: ainda sem imagem. Linha verde: aprovado. Clique para abrir a cena."),
+    el("div", { className: "texto" }, paragrafos.filter(p => p.length).map(p => el("p", { style: "margin-bottom:1em" }, p)))));
+}
+
+// -------------------------------------------------------- vídeos e versões
+let par = [null, null];
+function desenharVideos() {
+  const nomes = S.videos.map(v => v.nome);
+  par = [nomes.includes(par[0]) ? par[0] : nomes[1] ?? null, nomes.includes(par[1]) ? par[1] : nomes[0] ?? null];
+  const lista = el("table", { className: "simples" }, el("thead", {}, el("tr", {}, ["Vídeo", "Quando", "Tipo", "Conferência do arquivo", "Aprovação", ""].map(t => el("th", {}, t)))), el("tbody", {}, S.videos.map(v => el("tr", {},
+    el("td", {}, el("a", { href: `/midia/saida/${encodeURIComponent(v.nome)}`, target: "_blank", style: "color:inherit" }, v.nome), el("div", { className: "fraco miudo" }, `${virgula(v.megabytes)} MB${v.mudaram.length ? `, ${v.mudaram.length} cena(s) mudaram depois` : ", igual ao projeto atual"}`)),
+    el("td", { className: "num" }, v.quando), el("td", {}, v.final ? "Final" : v.tecnica ? "Prévia técnica" : "Prévia"),
+    el("td", {}, v.conferencia ? el("span", { className: v.conferencia.erros ? "erro" : "ok" }, `${v.conferencia.erros} erro(s), ${v.conferencia.avisos} aviso(s)`) : el("span", { className: "fraco" }, "não rodou"),
+      v.folha && el("div", {}, el("a", { className: "miudo", style: "color:inherit", target: "_blank", href: `/midia/saida/${encodeURIComponent(v.nome.replace(/\.mp4$/, "_folha.jpg"))}` }, "Folha visual"))),
+    el("td", {}, v.aprovacao ? [el("span", { className: "selo " + v.aprovacao.situacao }, v.aprovacao.situacao === "aprovado" ? "Aprovado" : "Reprovado"), el("div", { className: "fraco miudo" }, v.aprovacao.quando, v.aprovacao.comentario && `: ${v.aprovacao.comentario}`)] : el("span", { className: "fraco" }, "aguardando")),
+    el("td", {}, el("span", { className: "linha" }, v.final && v.aprovacao?.situacao !== "aprovado" && el("button", { className: "forte", onclick: () => julgar(v.nome, "aprovado") }, "Assisti e aprovo"), el("button", { onclick: () => julgar(v.nome, "reprovado") }, "Reprovar")))))));
+  const versoes = el("table", { className: "simples" }, el("tbody", {}, S.versoes.map(v => el("tr", {}, el("td", { className: "num" }, v.quando), el("td", {}, `antes de ${v.nome.replace(/^v\d+-?/, "").replace(".json", "").replaceAll("-", " ").replace("camera", "câmera").replace("inicio", "início").replace("automatico", "automático") || "salvar"}`), el("td", {}, el("button", { onclick: () => voltar(v.nome) }, "Voltar para cá"))))));
+  $("videos").replaceChildren(el("div", { className: "folga" }, el("section", {}, el("h2", {}, "Vídeos montados"), S.videos.length ? lista : el("p", { className: "fraco" }, "Nada montado ainda.")),
+    S.videos.length > 1 && blocoComparar(nomes), el("section", {}, el("h2", {}, "Histórico da decupagem"), el("p", { className: "fraco" }, "Cada mudança guarda a versão anterior. Voltar também fica guardado."), S.versoes.length ? versoes : el("p", { className: "fraco" }, "Nenhuma mudança ainda."))));
+}
+async function julgar(nome, situacao) {
+  const comentario = situacao === "reprovado" ? prompt("O que precisa mudar?") : "";
+  if (comentario === null) return;
+  const d = await pedir(`/api/video/${encodeURIComponent(nome)}`, { situacao, comentario }); if (d) aplicar(d);
+}
+async function voltar(nome) { const d = await pedir("/api/restaurar", { nome }); if (d) { aplicar(d); recado("Projeto restaurado."); } }
+function blocoComparar(nomes) {
+  const vs = par.map(() => el("video", { muted: true, preload: "metadata" }));
+  vs[1].muted = false;
+  const barra = el("input", { type: "range", min: 0, max: 1000, value: 0, "aria-label": "Posição nos dois vídeos", oninput: () => ir(barra.value / 1000 * (vs[1].duration || 0)) });
+  const ir = t => vs.forEach(v => { v.currentTime = t; });
+  const tocar = el("button", { onclick: () => { if (vs[1].paused) { vs[0].currentTime = vs[1].currentTime; vs.forEach(v => v.play()); } else vs.forEach(v => v.pause()); } }, "Tocar os dois");
+  vs[1].addEventListener("timeupdate", () => { barra.value = 1000 * vs[1].currentTime / (vs[1].duration || 1); if (Math.abs(vs[0].currentTime - vs[1].currentTime) > .12) vs[0].currentTime = vs[1].currentTime; });
+  vs[1].addEventListener("play", () => tocar.textContent = "Pausar"); vs[1].addEventListener("pause", () => tocar.textContent = "Tocar os dois");
+  const difs = el("div", { className: "linha" });
+  const abrir = async () => {
+    vs.forEach((v, i) => v.src = `/midia/saida/${encodeURIComponent(par[i])}`);
+    const d = await ler(`/api/comparar?a=${encodeURIComponent(par[0])}&b=${encodeURIComponent(par[1])}`).catch(e => { recado(e.message, true); return []; });
+    difs.replaceChildren(...(d.length ? [el("span", { className: "fraco miudo" }, `${d.length} cena(s) diferentes:`), ...d.map(x => el("button", { className: "miudo", onclick: () => ir((x.b ?? x.a) + .8) }, `${x.id}: ${x.mudou.join(", ")}`))] : [el("span", { className: "fraco miudo" }, "As duas versões têm as mesmas imagens, tempos e enquadramentos.")]));
+  };
+  const escolha = i => el("select", { "aria-label": i ? "Versão da direita" : "Versão da esquerda", onchange: ev => { par[i] = ev.target.value; abrir(); } }, nomes.map(n => el("option", { selected: n === par[i] }, n)));
+  abrir();
+  return el("section", {}, el("h2", {}, "Comparar versões"), el("div", { className: "duo" }, el("div", {}, escolha(0), vs[0]), el("div", {}, escolha(1), vs[1])), el("div", { className: "linha" }, tocar), barra, difs);
+}
+
+// --------------------------------------------------------------- conferência
+function desenharConferencia() {
+  const todos = [...S.gerais, ...S.cenas.flatMap(c => c.avisos)].sort((a, b) => (a.nivel === "erro" ? 0 : 1) - (b.nivel === "erro" ? 0 : 1));
+  const lista = el("table", { className: "simples" }, el("tbody", {}, todos.map(a => el("tr", {}, el("td", { className: a.nivel }, a.nivel === "erro" ? "Erro" : "Aviso"), el("td", {}, a.cena ? el("button", { onclick: () => escolher(a.cena, true) }, a.cena) : "projeto"), el("td", {}, a.detalhe)))));
+  const direitos = S.edicoes.map(e => {
+    const campo = el("input", { placeholder: "Fundamento: licença, contrato, compra, base legal", style: "width:min(52ch,100%)", "aria-label": `Fundamento da edição ${e.numero}` });
+    const mandar = situacao => pedir(`/api/autorizar/${e.id}`, { situacao, fundamento: campo.value }).then(d => d && aplicar(d));
+    return el("tr", {}, el("td", {}, `${e.revista} #${e.numero}`), el("td", { className: e.autorizacao === "confirmada" ? "ok" : "erro" }, { confirmada: "Confirmada", negada: "Negada", nao_confirmada: "Não confirmada" }[e.autorizacao], el("div", { className: "fraco miudo" }, e.fundamento)),
+      el("td", {}, e.autorizacao === "confirmada" ? el("button", { onclick: () => mandar("nao_confirmada") }, "Retirar") : el("span", { className: "linha" }, campo, el("button", { onclick: () => mandar("confirmada") }, "Confirmar"))));
+  });
+  $("conferencia").replaceChildren(el("div", { className: "folga" }, el("section", {}, el("h2", {}, "Problemas no plano"), el("p", { className: "fraco" }, "Passar aqui não aprova o vídeo. Quem aprova é quem assiste."), todos.length ? lista : el("p", { className: "ok" }, "Nenhum problema encontrado.")),
+    el("section", {}, el("h2", {}, "Autorização de uso"), el("p", { className: "fraco" }, "Ter o arquivo não é ter autorização. O vídeo final só pode ser aprovado com o fundamento registrado."), el("table", { className: "simples" }, el("tbody", {}, direitos))),
+    S.creditos && el("section", {}, el("h2", {}, "Créditos"), el("p", {}, S.creditos))));
+}
+
+// ---------------------------------------------------------------- montagem
+let vigia = null;
+function acompanhar() {
+  const a = S.andamento;
+  $("andamento").textContent = a.rodando ? (a.total ? `${a.etapa}: ${a.feito} de ${a.total}` : `${a.etapa}…`) : a.erro ? "A montagem falhou" : "";
+  for (const b of ["previa", "tecnica"]) $(b).disabled = a.rodando || !S.cenas.length;
+  if (a.rodando) { $("final").disabled = true; if (!vigia) vigia = setInterval(verAndamento, 1000); }
+}
+async function verAndamento() {
+  const a = await ler("/api/andamento").catch(() => null); if (!a) return;
+  const acabou = S.andamento.rodando && !a.rodando; S.andamento = a; acompanhar();
+  if (acabou || !a.rodando) { clearInterval(vigia); vigia = null; if (a.erro) recado(a.erro, true); else recado(`Pronto: ${a.arquivo}`); aplicar(await ler("/api/projeto")); }
+}
+async function montar(qualidade) { const a = await pedir("/api/montar", { qualidade }); if (a) { S.andamento = a; acompanhar(); } }
+$("previa").onclick = () => montar("previa"); $("tecnica").onclick = () => montar("tecnica"); $("final").onclick = () => montar("final");
+$("desfazer").onclick = async () => { const d = await pedir("/api/desfazer"); if (d) aplicar(d); };
+$("aprovarTudo").onclick = async () => { const d = await pedir("/api/aprovar"); if (d) { aplicar(d); recado("Decupagem aprovada."); } };
+document.addEventListener("keydown", ev => {
+  if (aba !== "decupagem" || ev.ctrlKey || ev.metaKey || ev.altKey || ev.target.closest("input, textarea, select, video, svg")) return;
+  const i = S.cenas.findIndex(c => c.id === sel), d = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+  if (d && S.cenas[i + d]) { ev.preventDefault(); escolher(S.cenas[i + d].id, true); }
+});
+ler("/api/projeto").then(aplicar).catch(e => { $("titulo").textContent = "Não foi possível abrir o projeto"; recado(e.message, true); });
+</script>
+</body>
+</html>
