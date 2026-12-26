@@ -20,7 +20,7 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__, camera, conferencia, decupagem, render, tempo
-from .biblioteca import AUTORIZACOES, Biblioteca, ErroDeBiblioteca
+from .biblioteca import AUTORIZACOES, Biblioteca, ErroDeBiblioteca, id_da_edicao
 from .decupagem import ErroDeDecupagem, Projeto
 from .leitura import fichas, fontes, ocr
 from .leitura.fontes import ErroDeLeitura
@@ -46,7 +46,8 @@ def novo(a) -> None:
     if (pasta / "projeto.json").exists():
         raise ErroDeDecupagem("Já existe um projeto nesta pasta. Nada foi alterado.")
     video = {"largura": 1080, "altura": 1920, "fps": 30, "minimo_quadro": 0.40, "minimo_interesse": 0.32} if a.vertical else None
-    p = Projeto(a.id or pasta.resolve().name, a.titulo, a.idioma, a.edicoes or [], creditos=a.creditos, pasta=pasta)
+    edicoes = [id_da_edicao(x) for x in a.edicoes or []]
+    p = Projeto(a.id or pasta.resolve().name, a.titulo, a.idioma, edicoes, bool(edicoes), creditos=a.creditos, pasta=pasta)
     if video:
         p.video = video
     p.salvar()
@@ -56,25 +57,24 @@ def novo(a) -> None:
 def ler(a) -> None:
     p, b = _abrir(a.pasta)
     with b:
-        t = time.time()
-        for arquivo in a.arquivos:
-            numero = a.numero if len(a.arquivos) == 1 else None
-            if not numero:
-                raise ErroDeBiblioteca("Leia uma edição por vez, com --revista e --numero")
-            e = b.importar(
-                arquivo, a.revista, numero, arco=a.arco, idioma=a.idioma or p.idioma, direita_para_esquerda=a.manga,
-                com_texto=not a.sem_texto, processos=a.processos, progresso=_barra,
-            )  # fmt: skip
-            r = b.resumo(e)
-            print(f"{a.revista} #{numero}: {r['paginas']} páginas, {r['quadros']} quadros, {r['textos']} textos,"
-                  f" {r['a_revisar']} página(s) para conferir o recorte. {time.time() - t:.0f} s")  # fmt: skip
-            if p.edicoes and e not in p.edicoes:
-                p.edicoes.append(e)
-            elif not p.edicoes:
-                p.edicoes = [e]
-            if b.edicao(e)["autorizacao"] != "confirmada":
-                print("Autorização de uso: não confirmada, até alguém registrar o fundamento.")
+        t, e = time.time(), id_da_edicao(a.numero)
+        if p.lista_fechada and e not in p.edicoes and not a.incluir:
+            aceitas = ", ".join(p.edicoes)
+            raise ErroDeDecupagem(
+                f"Este projeto só aceita as edições {aceitas}. A {e} não foi lida. Para aceitar, use --incluir."
+            )
+        b.importar(
+            a.arquivo, a.revista, a.numero, arco=a.arco, idioma=a.idioma or p.idioma, direita_para_esquerda=a.manga,
+            com_texto=not a.sem_texto, processos=a.processos, progresso=_barra,
+        )  # fmt: skip
+        r = b.resumo(e)
+        print(f"{a.revista} #{a.numero}: {r['paginas']} páginas, {r['quadros']} quadros, {r['textos']} textos,"
+              f" {r['a_revisar']} página(s) para conferir o recorte. {time.time() - t:.0f} s")  # fmt: skip
+        if e not in p.edicoes:
+            p.edicoes.append(e)
         p.salvar("ler edição")
+        if b.edicao(e)["autorizacao"] != "confirmada":
+            print("Autorização de uso: não confirmada, até alguém registrar o fundamento.")
         repetidos = [x for x in b.parecidos(4) if x[0].split("/")[0] != x[1].split("/")[0] or x[2] <= 2]
         if repetidos:
             print(f"{len(repetidos)} par(es) de quadros quase iguais. O primeiro: {repetidos[0][0]} e {repetidos[0][1]}")
@@ -255,17 +255,18 @@ def _argumentos() -> argparse.ArgumentParser:
     x.add_argument("--titulo", required=True)
     x.add_argument("--id")
     x.add_argument("--idioma", default="pt", choices=sorted(IDIOMAS))
-    x.add_argument("--edicoes", nargs="*", help="únicas edições aceitas neste projeto")
+    x.add_argument("--edicoes", nargs="*", help="únicas edições aceitas neste projeto; sem isso, valem as que forem lidas")
     x.add_argument("--creditos", default="")
     x.add_argument("--vertical", action="store_true", help="vídeo 1080×1920")
     x = cmd("ler", ler, "Lê uma edição: páginas, quadros, balões e falas")
-    x.add_argument("arquivos", nargs="+", metavar="arquivo", help="PDF, CBZ, CBR ou pasta de imagens")
+    x.add_argument("arquivo", help="PDF, CBZ, CBR ou pasta de imagens")
     x.add_argument("--revista", required=True)
     x.add_argument("--numero", required=True)
     x.add_argument("--arco", default="")
     x.add_argument("--idioma", choices=sorted(IDIOMAS), help="idioma dos balões")
     x.add_argument("--manga", action="store_true", help="leitura da direita para a esquerda")
     x.add_argument("--sem-texto", action="store_true", help="não lê os balões (mais rápido)")
+    x.add_argument("--incluir", action="store_true", help="aceita uma edição fora da lista declarada no projeto")
     x.add_argument("--processos", type=int)
     x = cmd("paginas", paginas, "Lista ou classifica páginas (capa, historia, anuncio, creditos, outro)")
     x.add_argument("edicao")

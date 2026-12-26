@@ -87,6 +87,14 @@ def _ler_pagina(tarefa: tuple[str, str, bool, bool]) -> dict:
     }
 
 
+def id_da_edicao(numero: str) -> str:
+    """'Anual 1' vira 'anual-1'. É o começo do endereço de cada quadro."""
+    edicao = re.sub(r"[^a-z0-9]+", "-", str(numero).lower()).strip("-")
+    if not edicao:
+        raise ErroDeBiblioteca("Número da edição vazio")
+    return edicao
+
+
 class Biblioteca:
     def __init__(self, pasta: str | Path):
         self.pasta = Path(pasta)
@@ -124,9 +132,7 @@ class Biblioteca:
 
         Descrições, tipo de página e autorização já registrados são preservados.
         """
-        edicao = re.sub(r"[^a-z0-9]+", "-", str(numero).lower()).strip("-")
-        if not edicao:
-            raise ErroDeBiblioteca("Número da edição vazio")
+        edicao = id_da_edicao(numero)
         ja = self.db.execute("SELECT revista FROM edicoes WHERE id=?", (edicao,)).fetchone()
         if ja and ja["revista"] != revista:
             raise ErroDeBiblioteca(f"A edição {edicao} já pertence à revista {ja['revista']!r} nesta biblioteca")

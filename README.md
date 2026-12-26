@@ -62,7 +62,7 @@ Para vídeo vertical, crie o projeto com `--vertical`.
 
 ## O que o programa garante
 
-- **Só a revista certa.** O projeto lista as edições aceitas. Quadro de outra edição é recusado.
+- **Só a revista certa.** Quadro de edição que não está no projeto é recusado. Com `novo --edicoes 7 8`, a lista fica fechada: outra revista nem é lida por engano.
 - **Nada de surpresa estragada.** Quadro que revela algo fica coberto até a fala dele, mesmo aparecendo ao fundo.
 - **Câmera com motivo.** Sem palavra ou ponto que justifique, ela fica parada. Aproximação mostra pelo menos 60% do que cabia no quadro inteiro.
 - **Balão inteiro.** A câmera desvia para não cortar balão do quadro em foco, no caminho e na chegada. Quando não há como, a conferência avisa.

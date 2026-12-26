@@ -80,3 +80,24 @@ def test_verificar_diz_o_que_falta(monkeypatch, capsys):
     monkeypatch.setattr(render, "disponivel", lambda: False)
     assert main(["verificar"]) == 1
     assert "FALTA  ffmpeg e ffprobe: sem eles" in capsys.readouterr().out
+
+
+def test_lista_declarada_e_lista_fechada(tmp_path, arquivo_cbz, falso_ocr, capsys):
+    """Ler outra revista por engano não pode fazer o projeto passar a aceitá-la."""
+    pasta = str(tmp_path / "proj")
+    assert main(["novo", pasta, "--titulo", "O Farol", "--edicoes", "7", "Anual 1"]) == 0
+    ler = ["ler", pasta, str(arquivo_cbz), "--revista", "O Farol", "--processos", "1", "--numero"]
+    assert main([*ler, "8"]) == 1
+    assert "só aceita as edições 7, anual-1" in capsys.readouterr().err
+    assert Projeto.abrir(pasta).edicoes == ["7", "anual-1"] and not list((tmp_path / "proj").glob("biblioteca/paginas/*"))
+    assert main([*ler, "Anual 1"]) == 0
+    assert main([*ler, "8", "--incluir"]) == 0
+    assert Projeto.abrir(pasta).edicoes == ["7", "anual-1", "8"]
+
+
+def test_sem_lista_valem_as_edicoes_lidas(tmp_path, arquivo_cbz, falso_ocr):
+    pasta = str(tmp_path / "proj")
+    main(["novo", pasta, "--titulo", "O Farol"])
+    for numero in ("7", "8"):
+        assert main(["ler", pasta, str(arquivo_cbz), "--revista", "O Farol", "--processos", "1", "--numero", numero]) == 0
+    assert Projeto.abrir(pasta).edicoes == ["7", "8"]

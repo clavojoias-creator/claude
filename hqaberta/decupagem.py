@@ -118,6 +118,8 @@ class Projeto:
     idioma: str = "pt"
     edicoes: list[str] = field(default_factory=list)
     """Únicas edições que podem aparecer. Quadro de fora é erro, não aviso."""
+    lista_fechada: bool = False
+    """Verdadeiro quando as edições foram declaradas na criação: ler outra revista não a inclui."""
     biblioteca: str = "biblioteca"
     audio: str | None = None
     roteiro: str = ""
