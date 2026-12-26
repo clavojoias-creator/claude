@@ -41,6 +41,34 @@ Quem leu a revista pode entregar a correspondência pronta. `sugerir --escolhas 
 
 Item sem `quadro` registra uma pendência: o que a imagem precisa mostrar e onde procurar. Outro motor de vídeo pode ler o mesmo `projeto.json`, que já sai com tempos e enquadramentos resolvidos.
 
+### Mandar os planos para outro motor
+
+Quem já tem um motor de vídeo pode usar só o índice das revistas e o enquadramento. A lista tem uma imagem por linha, na ordem do vídeo:
+
+```
+# fala  palavra_que_chama  edição:página:quadros  [opções]
+1  um_navio   7:1:1
+1  porto      7:1:1    @.05-.2
+2  sino       7:1:2    desce
+3  ninguém    7:2:4    solto
+```
+
+```powershell
+python -m hqaberta planos projetos/farol lista.txt --tempos tempos.json --saida planos.json
+```
+
+`tempos.json` traz os segundos de cada palavra: `{"falas": [{"palavras": [["um", 0.0, 0.2], ...]}, ...], "total": 60.5}`. A página é o número impresso, `capa` ou `p007` (posição no arquivo). Um `_` na palavra vale por espaço.
+
+| Opção | O que faz |
+|---|---|
+| `desce`, `sobe`, `fica` | Manda no movimento. Sem ela, o quadro que cabe ganha uma aproximação lenta e o que não cabe é percorrido |
+| `@.2-.6` | Só essa faixa da altura da página interessa |
+| `solto` | Mostra só o quadro: guarda uma surpresa ou separa duas cenas da mesma página |
+| `corta` | Troca de imagem mesmo que o quadro seja vizinho do anterior |
+| `apoio` | Marca imagem da mesma história, mas de outro momento |
+
+Cada plano sai com fala, palavra, segundo de entrada, duração, origem, janelas de início e fim e altura da legenda. O quadro citado aparece inteiro quando cabe, a borda da tela desvia dos balões, a legenda cai onde não cobre texto e a câmera desce no máximo 5,5% da página por segundo. Dois quadros vizinhos viram uma câmera só. No fim, o comando avisa o que merece um olhar: imagem com menos de 2 s, balão cortado, imagem repetida pela terceira vez.
+
 ## Tempos da narração
 
 Do mais confiável para o menos:

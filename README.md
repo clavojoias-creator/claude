@@ -90,6 +90,7 @@ A conferência automática não aprova nada. Ela aponta problemas; a aprovação
 | `hqaberta/tempo.py` | Tempo de cada palavra da narração |
 | `hqaberta/decupagem.py` | O plano: uma cena por fala, com origem e motivo |
 | `hqaberta/camera.py` | Direção de câmera |
+| `hqaberta/exportar.py` | Lista de escolhas vira plano de câmera para outro motor de vídeo |
 | `hqaberta/render.py` | Montagem com ffmpeg |
 | `hqaberta/conferencia.py` | Conferência do plano e do arquivo pronto |
 | `hqaberta/painel/` | Painel local |

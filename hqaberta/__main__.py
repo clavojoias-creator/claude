@@ -5,6 +5,7 @@ python -m hqaberta ler PASTA revista.pdf --revista "Nome" --numero 12
 python -m hqaberta fichas PASTA 12            (e depois: --importar fichas.json --por "Quem leu")
 python -m hqaberta narracao PASTA --roteiro roteiro.txt --audio voz.mp3 --tempos voz.json
 python -m hqaberta sugerir PASTA
+python -m hqaberta planos PASTA lista.txt --tempos tempos.json --saida planos.json
 python -m hqaberta painel PASTA
 python -m hqaberta montar PASTA [--final]
 """
@@ -19,14 +20,17 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import __version__, camera, conferencia, decupagem, render, tempo
+from . import __version__, camera, conferencia, decupagem, exportar, render, tempo
 from .biblioteca import AUTORIZACOES, Biblioteca, ErroDeBiblioteca, id_da_edicao
 from .decupagem import ErroDeDecupagem, Projeto
 from .leitura import fichas, fontes, ocr
 from .leitura.fontes import ErroDeLeitura
 from .leitura.ocr import IDIOMAS
 
-ERROS = (ErroDeBiblioteca, ErroDeDecupagem, ErroDeLeitura, fichas.ErroDeFicha, tempo.ErroDeTempo, render.ErroDeMontagem)
+ERROS = (
+    ErroDeBiblioteca, ErroDeDecupagem, ErroDeLeitura, exportar.ErroDeLista, fichas.ErroDeFicha, tempo.ErroDeTempo,
+    render.ErroDeMontagem,
+)  # fmt: skip
 
 
 def _abrir(pasta: str) -> tuple[Projeto, Biblioteca]:
@@ -184,6 +188,24 @@ def sugerir(a) -> None:
         print(f"Cobertura visual: {p.cobertura():.0%}. Sem imagem: {len(p.pendencias())}")
 
 
+def planos(a) -> None:
+    """Lista de escolhas -> janelas de câmera, para um motor de vídeo que já existe."""
+    destino = Path(a.saida)
+    if destino.exists() and not a.refazer:
+        raise exportar.ErroDeLista(f"{destino} já existe e nada foi alterado. Use --refazer para trocar.")
+    escolhas = exportar.ler_lista(Path(a.lista).read_text(encoding="utf-8-sig"))
+    if not escolhas:
+        raise exportar.ErroDeLista("a lista está vazia")
+    falas, total = exportar.ler_falas(Path(a.tempos).read_text(encoding="utf-8-sig"))
+    with _abrir(a.pasta)[1] as b:
+        prontos = exportar.planejar(b, escolhas, falas, total)
+    destino.write_text(json.dumps(prontos, ensure_ascii=False, indent=1), encoding="utf-8")
+    for x in exportar.avisos(prontos):
+        print(f"  {x}")
+    paginas = len({x["id_pagina"] for x in prontos})
+    print(f"{len(prontos)} imagens de {paginas} página(s), {total / len(prontos):.1f} s em média: {destino}")
+
+
 def painel(a) -> None:
     from .painel import servidor
 
@@ -300,6 +322,11 @@ def _argumentos() -> argparse.ArgumentParser:
     x.add_argument("--refazer", action="store_true", help="refaz também as sugestões já feitas (nunca as aprovadas)")
     x.add_argument("--escolhas", metavar="escolhas.json")
     x.add_argument("--por")
+    x = cmd("planos", planos, "Transforma uma lista de escolhas em planos de câmera para outro motor de vídeo")
+    x.add_argument("lista", help="uma imagem por linha: fala, palavra que chama, edição:página:quadros")
+    x.add_argument("--tempos", required=True, help="JSON com as falas e o segundo de cada palavra")
+    x.add_argument("--saida", required=True, metavar="planos.json")
+    x.add_argument("--refazer", action="store_true", help="troca o arquivo de saída que já existe")
     x = cmd("painel", painel, "Abre o painel de decupagem neste computador")
     x.add_argument("--porta", type=int, default=8770)
     x.add_argument("--sem-navegador", action="store_true")
